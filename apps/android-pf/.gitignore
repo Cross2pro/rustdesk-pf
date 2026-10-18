@@ -1,0 +1,8 @@
+/.gradle/
+**/build/
+/local.properties
+/.idea/
+*.iml
+/captures/
+app/src/main/jniLibs/**/*.so
+app/src/main/assets/bin/rustdesk-pf-aarch64

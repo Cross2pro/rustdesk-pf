@@ -58,3 +58,17 @@ libsciter.dylib
 flutter/web/
 # libdrmtap is cloned at build time by build.py (not a submodule)
 /third_party/libdrmtap/
+
+# Android thin APK
+apps/android-pf/local.properties
+apps/android-pf/.gradle/
+apps/android-pf/**/build/
+apps/android-pf/app/src/main/jniLibs/**/*.so
+apps/android-pf/app/src/main/assets/bin/rustdesk-pf-aarch64
+dist/
+*.apk
+*.ap_
+*.dex
+
+# Local build logs
+dist-*-build.log

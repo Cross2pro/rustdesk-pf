@@ -178,3 +178,18 @@ sh rustdesk-pf-user.sh restart                   # nohup 方式；还支持 star
 ## 许可证 / License
 
 AGPL-3.0，见 [LICENCE](LICENCE)。本项目衍生自 [RustDesk](https://github.com/rustdesk/rustdesk)（© RustDesk 作者），感谢原项目。This project is derived from RustDesk and keeps its AGPL-3.0 license.
+
+## Android（Moshi / SSH）
+
+薄 APK（前台服务常挂 `connect`，本机端口给 Moshi 用）见：
+
+- 工程：[`apps/android-pf/`](apps/android-pf/)
+- 用法：[`docs/android-moshi.md`](docs/android-moshi.md)
+
+```bash
+export ANDROID_HOME=/opt/android-sdk JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+apps/android-pf/scripts/build-native-android.sh   # aarch64 CLI → jniLibs
+apps/android-pf/scripts/build-apk.sh              # debug APK
+```
+
+不要把真实服务器地址 / 密钥 / 密码写进 App 默认值或文档。

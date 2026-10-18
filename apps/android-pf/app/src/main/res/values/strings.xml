@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RustDesk PF</string>
+    <string name="notification_title">RustDesk PF tunnel</string>
+    <string name="channel_name">Port-forward tunnel</string>
+    <string name="channel_desc">Keeps the TCP tunnel alive for Moshi / SSH</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="starting">Starting…</string>
+    <string name="stopping">Stopping…</string>
+    <string name="saved">Saved</string>
+    <string name="save">Save</string>
+    <string name="running">RUNNING</string>
+    <string name="stopped">STOPPED</string>
+    <string name="status_line">Status: %1$s — %2$s</string>
+    <string name="moshi_hint">Moshi: Host 127.0.0.1 · Port %1$d</string>
+    <string name="config_incomplete">Fill server, key, peer ID, and device password first</string>
+    <string name="need_arm64">This build only supports arm64-v8a phones</string>
+    <string name="binary_missing">Native binary missing. Rebuild with scripts/build-native-android.sh</string>
+    <string name="battery_ok">Battery optimization already disabled</string>
+    <string name="battery_btn">Disable battery optimization</string>
+    <string name="refresh_log">Refresh log</string>
+    <string name="label_server">ID server (host:21116)</string>
+    <string name="label_key">Server public key</string>
+    <string name="label_relay">Relay (optional)</string>
+    <string name="label_api">API URL (optional)</string>
+    <string name="label_api_host">API Host header (optional)</string>
+    <string name="label_user">Account user (optional)</string>
+    <string name="label_account_password">Account password (optional)</string>
+    <string name="label_peer_id">Peer ID</string>
+    <string name="label_peer_password">Peer device password</string>
+    <string name="label_local_port">Local listen port (Moshi)</string>
+    <string name="label_remote_host">Remote host (on peer)</string>
+    <string name="label_remote_port">Remote port (on peer)</string>
+    <string name="label_force_relay">Force relay (skip hole punch)</string>
+    <string name="label_auto_boot">Auto-start on boot</string>
+    <string name="hint_placeholder">leave empty or paste from your private env file</string>
+</resources>
