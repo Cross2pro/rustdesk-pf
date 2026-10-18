@@ -1,48 +1,75 @@
-# rustdesk-pf — 无界面的 RustDesk TCP 端口转发
+# rustdesk-pf
 
-`rustdesk-pf` 是从 [RustDesk](https://github.com/rustdesk/rustdesk) 中抽出来的一个命令行程序（crate `crates/rustdesk-pf`），只做 **TCP 端口转发**。它跟 RustDesk 用同一套 rendezvous / relay / 登录协议和加密（NaCl 密钥交换），没有 GUI、X11/Wayland、音频、剪贴板或屏幕采集，所以能直接跑在普通 Linux 服务器上。
+**无界面的 RustDesk TCP 端口转发：打洞失败自动中继，专给 SSH / AI agent / 安卓 Moshi。**  
+**Headless RustDesk TCP port-forward — hole-punch then relay — for SSH, agents, and Android Moshi.**
 
-- **连接方式**：先试 TCP 打洞 / 同局域网直连，不通就自动走中继（hbbr）。
-- **只出不进**：被控端只发起出站连接，放在校园网、公司 NAT 后面也不需要开放入站端口。
-- **兼容官方客户端**：官方 RustDesk 客户端的「TCP 隧道 / 端口转发」可以直接连 `rustdesk-pf serve`。
+![demo（示意）](docs/assets/demo-connect.gif)
 
-子命令：
+> Demo 为**示意**（placeholders only）：不含真实服务器 IP、密钥、账户或设备密码。原始终端时间线：[docs/assets/demo-connect.cast](docs/assets/demo-connect.cast)
 
-| 命令 | 作用 |
+| 你想要… | 用这个 |
 |---|---|
-| `serve` | 被控端：在 ID 服务器（hbbs）注册 ID，接受官方客户端或 `rustdesk-pf connect` 发起的端口转发，可转发到本机能访问的任意 `host:port`（如 `127.0.0.1:22` 或局域网其它机器） |
-| `connect` | 控制端：类似 `ssh -L`，在本地监听端口，每个连进来的 TCP 连接各开一条隧道到对端 |
-| `login` | 登录 API（`POST /api/login`），保存 `access_token` |
-| `id` | 打印本机 ID 和生效的配置 |
+| 只要 SSH / 端口，不要远程桌面 | `rustdesk-pf` CLI / [安卓薄 APK](docs/android-moshi.md) |
+| 官方 GUI 里点「TCP 隧道」 | 官方 RustDesk 客户端（安卓 App **没有**端口转发入口） |
+| 组网级内网穿透 | Tailscale / WireGuard（另一套模型；本项目走 RustDesk ID + 中继） |
 
-## 快速开始
+**vs 官方 GUI**：同一套 ID / 打洞 / 中继，但无画面、无剪贴板——静态二进制或安卓前台服务即可。  
+**vs Tailscale**：不改系统路由；按需把「本机端口 → 对端 host:port」打通，兼容已有 RustDesk 服务器与设备 ID。
+
+下载：[Releases](https://github.com/Cross2pro/rustdesk-pf/releases) · Agent 一键装：[docs/agent-setup-prompt.md](docs/agent-setup-prompt.md) · 安卓 + Moshi：[docs/android-moshi.md](docs/android-moshi.md)
+
+---
+
+## 30 秒上手
 
 ```bash
-# 编译（不需要 gtk/glib/xdo/pulse）
+# 下载 Linux x86_64 musl 静态包（见 Releases），或本地编译：
 cargo build -p rustdesk-pf --release
-install -m755 target/release/rustdesk-pf /usr/local/bin/
 
-# 被控端（服务器）
-export RUSTDESK_PF_SERVER=203.0.113.10:21116 RUSTDESK_PF_KEY=<服务器公钥> \
+# 被控端（服务器 / 实验室机器）
+export RUSTDESK_PF_SERVER=203.0.113.10:21116 \
+       RUSTDESK_PF_KEY=<服务器公钥> \
        RUSTDESK_PF_PASSWORD=<长随机设备密码>
-rustdesk-pf serve            # 日志里出现 id=... 和 RegisterPk OK
+rustdesk-pf serve            # 日志：RegisterPk OK; id=……
 
-# 控制端（你的电脑）
-export RUSTDESK_PF_SERVER=203.0.113.10:21116 RUSTDESK_PF_KEY=<服务器公钥> \
+# 控制端（电脑；安卓见 docs/android-moshi.md）
+export RUSTDESK_PF_SERVER=203.0.113.10:21116 \
+       RUSTDESK_PF_KEY=<服务器公钥> \
        RUSTDESK_PF_PEER_PASSWORD=<设备密码>
 rustdesk-pf connect <ID> -L 127.0.0.1:2222:127.0.0.1:22
 ssh -p 2222 <user>@127.0.0.1
 ```
 
-> 想让目标机器上的 AI agent（智能体）自动装好被控端？把 [docs/agent-setup-prompt.md](docs/agent-setup-prompt.md) 里的提示词复制给它即可。
+服务器地址、公钥、账户等**不要**写进仓库；放到权限 `600` 的 env 文件（见 `deploy/rustdesk-pf.env.example`）。示例 IP `203.0.113.10` 为文档占位符。
 
-## 给agent看的prompt
+---
 
-你是在目标机器上工作的 AI agent（智能体）：请先完整阅读 [docs/agent-setup-prompt.md](docs/agent-setup-prompt.md)，按里面的步骤把 rustdesk-pf 从零装好、配置、常驻并自检，整个流程争取全自动完成，只在确实必要时向用户索要必要信息；服务器地址、公钥、账户等连接信息都不在本仓库里，由用户另行提供一份配置文件（env 文件，见文档第 3 步），拿到后直接放到指定位置使用，不要把其中任何内容写进仓库、日志、命令行参数或回报里。
+## 它是什么
+
+`rustdesk-pf` 是从 [RustDesk](https://github.com/rustdesk/rustdesk) 抽出的命令行程序（crate `crates/rustdesk-pf`），只做 **TCP 端口转发**。同一套 rendezvous / relay / 登录协议和加密（NaCl），没有 GUI、X11/Wayland、音频、剪贴板或屏幕采集，可直接跑在普通 Linux 服务器上。
+
+- **连接方式**：先试 TCP 打洞 / 同局域网直连，不通就自动走中继（hbbr）。
+- **只出不进**：被控端只发起出站连接，校园网、公司 NAT 后也不必开放入站端口。
+- **兼容官方客户端**：官方「TCP 隧道 / 端口转发」可直接连 `rustdesk-pf serve`。
+
+| 命令 | 作用 |
+|---|---|
+| `serve` | 被控端：在 ID 服务器（hbbs）注册 ID，接受官方客户端或 `connect` 的端口转发 |
+| `connect` | 控制端：类似 `ssh -L`，本地监听，每条 TCP 各开一条隧道 |
+| `login` | 登录 API（`POST /api/login`），保存 `access_token` |
+| `id` | 打印本机 ID 和生效配置 |
+
+---
+
+## 给 agent 的 prompt
+
+你是在目标机器上工作的 AI agent：请先完整阅读 [docs/agent-setup-prompt.md](docs/agent-setup-prompt.md)，按步骤把 rustdesk-pf 从零装好、配置、常驻并自检；服务器地址、公钥、账户等由用户另行提供的 env 文件给出，**不要**写进仓库、日志或回报。
+
+---
 
 ## 配置 / 环境变量
 
-每个参数都有对应的环境变量，部署时建议全部写进权限 600 的 env 文件，不要放在命令行里。
+每个参数都有对应环境变量，部署时建议全部写进权限 600 的 env 文件，不要放在命令行里。
 
 | 参数 | 环境变量 | 含义 |
 |---|---|---|
@@ -58,7 +85,7 @@ ssh -p 2222 <user>@127.0.0.1
 | `--account-password` | `RUSTDESK_PF_ACCOUNT_PASSWORD` | API 密码 |
 | `--token` | `RUSTDESK_PF_TOKEN` | 已有的 access_token |
 
-日志输出到 stderr（默认 `RUST_LOG=info`，排查用 `debug`），systemd 下由 journald 收集。示例配置见 `deploy/rustdesk-pf.env.example`。
+日志输出到 stderr（默认 `RUST_LOG=info`，排查用 `debug`），systemd 下由 journald 收集。示例：`deploy/rustdesk-pf.env.example`。
 
 ## connect 用法
 
@@ -171,20 +198,13 @@ sh rustdesk-pf-user.sh restart                   # nohup 方式；还支持 star
 - 未实现 UDP/KCP、IPv6 和 WebRTC 打洞；已实现 TCP 打洞、同局域网直连和中继。
 - 中继带宽取决于服务商；有的中继每条连接只有几十 KB/s，SSH 够用，大文件传输会很慢。
 
-## English
-
-`rustdesk-pf` is a headless TCP port-forwarding tool extracted from RustDesk. It speaks the same rendezvous/relay/login protocol and encryption, tries TCP hole punching / LAN direct first and falls back to the relay. `serve` registers an ID and accepts port-forward sessions (from the official client or `rustdesk-pf connect`); `connect` works like `ssh -L`. With the official client use `rustdesk --port-forward <ID> --password <PW>`: choosing "TCP tunneling" in the GUI doesn't prompt for a password until a mapping is used, and `serve` only accepts PortForward logins (a normal Connect is rejected). See the sections above for env vars, systemd / no-sudo deployment and the musl static build.
-
-## 许可证 / License
-
-AGPL-3.0，见 [LICENCE](LICENCE)。本项目衍生自 [RustDesk](https://github.com/rustdesk/rustdesk)（© RustDesk 作者），感谢原项目。This project is derived from RustDesk and keeps its AGPL-3.0 license.
-
 ## Android（Moshi / SSH）
 
-薄 APK（前台服务常挂 `connect`，本机端口给 Moshi 用）见：
+薄 APK（前台服务常挂 `connect`，本机端口给 Moshi 用）：
 
 - 工程：[`apps/android-pf/`](apps/android-pf/)
 - 用法：[`docs/android-moshi.md`](docs/android-moshi.md)
+- 预览包：见 [Releases](https://github.com/Cross2pro/rustdesk-pf/releases)（`pf-android-v0.1.0-pre`，arm64-v8a）
 
 ```bash
 export ANDROID_HOME=/opt/android-sdk JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
@@ -193,3 +213,11 @@ apps/android-pf/scripts/build-apk.sh              # debug APK
 ```
 
 不要把真实服务器地址 / 密钥 / 密码写进 App 默认值或文档。
+
+## English (short)
+
+`rustdesk-pf` is a headless TCP port-forwarding tool extracted from RustDesk. Same rendezvous/relay/login protocol; tries TCP hole punching / LAN direct, then relay. `serve` registers an ID; `connect` is like `ssh -L`. Official client: `rustdesk --port-forward <ID> --password <PW>`. Android thin APK keeps a foreground `connect` for Moshi → `127.0.0.1:<port>`. Secrets stay in a private env file — never in the repo. See sections above for env vars, systemd / musl / campus NAT notes.
+
+## 许可证 / License
+
+AGPL-3.0，见 [LICENCE](LICENCE)。本项目衍生自 [RustDesk](https://github.com/rustdesk/rustdesk)（© RustDesk 作者），感谢原项目。This project is derived from RustDesk and keeps its AGPL-3.0 license.
