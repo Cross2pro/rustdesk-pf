@@ -42,6 +42,63 @@ ssh -p 2222 <user>@127.0.0.1
 
 服务器地址、公钥、账户等**不要**写进仓库；放到权限 `600` 的 env 文件（见 `deploy/rustdesk-pf.env.example`）。示例 IP `203.0.113.10` 为文档占位符。
 
+**还没有服务器？** 先看下一节「怎么选 ID 服务器」，再回来填上面的变量。
+
+---
+
+## 怎么选 ID 服务器 / Choosing an ID server
+
+**先有服务器，再填参数。** `rustdesk-pf` 不自带公共 ID 服；你必须先选定一套 **ID + 中继 + 公钥**，再写进 env / 安卓 App。对着一堆空框却不知道去哪弄，通常卡在这里。
+
+### 你真正需要的三件套
+
+| 组件 | 作用 | 对应字段 |
+|---|---|---|
+| **ID 服务器（hbbs）** | 设备注册 ID、打洞信令 | `RUSTDESK_PF_SERVER` / App「ID server」 |
+| **中继（hbbr）** | 打洞失败时转发流量 | `RUSTDESK_PF_RELAY` / App「Relay」（很多面板会单独给；不填时常默认 ID 端口 **+1**） |
+| **公钥（Key）** | 与服务器加密握手 | `RUSTDESK_PF_KEY` / App「Server public key」 |
+
+**可选（仅当服务商要求登录时）：** API 地址、API Host、账户用户名/密码（`RUSTDESK_PF_API*` / `ACCOUNT_*`）。自建 OSS `hbbs`/`hbbr` 通常**不需要**账户；商业托管 / Pro 控制台常会要求。
+
+设备密码（`PASSWORD` / `PEER_PASSWORD`）是**对端机器自己的密码**，不是服务器公钥，也不是 API 账户密码。
+
+### 三条最小路径（推荐顺序）
+
+| 路径 | 适合谁 | 怎么做 | 大致成本 |
+|---|---|---|---|
+| **① 自建 hbbs/hbbr** | 有一台公网 VPS、要可控 | 官方文档一键 Docker；数据目录里拿 `id_ed25519.pub` 当 Key | VPS 费用（常见入门机约数元～十几元/月，**以云厂商为准**）+ 软件 OSS 免费 |
+| **② 买现成托管** | 不想运维、想马上用 | 商家面板复制 ID / Relay / Key（有的还要 API + 账号） | 市场常见「几元/月」量级的廉价托管，也有更高价托管；**以商家报价为准**，本仓库不背书具体商家 |
+| **③ 官方公共节点（仅测试）** | 临时试试协议 | 客户端默认可能指向官方公共 ID/中继 | 免费，但**常变、易宕机，不推荐生产** |
+
+官方自建与客户端配置（核实链接）：
+
+- [Self-host 总览](https://rustdesk.com/docs/en/self-host/)（hbbs = ID，hbbr = relay）
+- [Docker 部署 OSS](https://rustdesk.com/docs/en/self-host/rustdesk-server-oss/docker/)（镜像 `rustdesk/rustdesk-server`）
+- [Client configuration](https://rustdesk.com/docs/en/self-host/client-configuration/)（ID Server / Key / Relay / API 含义）
+- 服务端源码：[rustdesk/rustdesk-server](https://github.com/rustdesk/rustdesk-server)
+
+自建最小端口（官方文档）：TCP/UDP **21116**（hbbs）、TCP **21117**（hbbr）；另有 21115 等用于 NAT 探测。详见上表链接。
+
+**关于公共节点：** 官方说明公共服主要用于测试；社区在 2026-09/10 曾报告多区域公共 ID/中继不可用（例如 [Discussion #16427](https://github.com/rustdesk/rustdesk/discussions/16427)）。生产或日常 SSH 请用 ① 或 ②。
+
+**关于「一元一个月」类托管：** 国内/海外都有人转售或代开现成 RustDesk 服务器，标价常见到约几元人民币/月量级，但质量、流量、是否强制 API 登录差异很大。选购时只要确认面板能给出 **ID、Relay、Key**（需要登录再加 API/账号），能填进下一节对照表即可；本 README **不列出具体商家或真实 IP**。
+
+### 从服务商面板 → rustdesk-pf 字段
+
+在商家控制台 / 自建数据目录拿到值后，按下表复制（占位符示例，勿提交真实值）：
+
+| 面板上常见名称 | 填到 rustdesk-pf / 安卓 App | 环境变量 | 示例占位符 |
+|---|---|---|---|
+| ID 服务器 / ID Server / hbbs | ID server | `RUSTDESK_PF_SERVER` | `203.0.113.10:21116` |
+| 中继 / Relay / hbbr | Relay | `RUSTDESK_PF_RELAY` | `203.0.113.10:21117` |
+| Key / 公钥 / `id_ed25519.pub` | Server public key | `RUSTDESK_PF_KEY` | `<服务器公钥>` |
+| API / Api Server（若有） | API URL | `RUSTDESK_PF_API` | `https://api.example.com:21114` |
+| API 域名（用 IP 访问 API 时） | API Host header | `RUSTDESK_PF_API_HOST` | `api.example.com` |
+| 登录用户 / 密码（若要求） | Account user / password | `RUSTDESK_PF_ACCOUNT_USER` / `RUSTDESK_PF_ACCOUNT_PASSWORD` | `<你的账号>` |
+| （本机自设）设备密码 | Peer / serve password | `RUSTDESK_PF_PASSWORD` / `RUSTDESK_PF_PEER_PASSWORD` | 长随机串；与官方客户端一致 |
+
+完整变量表见下一节「配置 / 环境变量」。填好后：被控端 `serve` → 日志里的 `id=…` → 控制端 `connect <ID> -L …`。
+
 ---
 
 ## 它是什么
@@ -69,21 +126,22 @@ ssh -p 2222 <user>@127.0.0.1
 
 ## 配置 / 环境变量
 
-每个参数都有对应环境变量，部署时建议全部写进权限 600 的 env 文件，不要放在命令行里。
+每个参数都有对应环境变量，部署时建议全部写进权限 600 的 env 文件，不要放在命令行里。  
+**服务器相关三项（SERVER / RELAY / KEY）从服务商面板或自建 `id_ed25519.pub` 复制**——见上一节对照表；还没有服务器时先完成「怎么选 ID 服务器」。
 
-| 参数 | 环境变量 | 含义 |
+| 参数 | 环境变量 | 从哪来 / 含义 |
 |---|---|---|
-| `--config` | `RUSTDESK_PF_CONFIG` | 状态目录（ID、密钥对、密码哈希、token） |
-| `--server` | `RUSTDESK_PF_SERVER` | ID 服务器 `host[:port]` |
-| `--relay` | `RUSTDESK_PF_RELAY` | 中继 `host[:port]`（默认 ID 端口 +1） |
-| `--key` | `RUSTDESK_PF_KEY` | 服务器公钥 |
-| `--password`（serve） | `RUSTDESK_PF_PASSWORD` | 本机固定设备密码 |
-| `--password`（connect） | `RUSTDESK_PF_PEER_PASSWORD` | 对端设备密码 |
-| `--api` | `RUSTDESK_PF_API` | API 地址 |
+| `--config` | `RUSTDESK_PF_CONFIG` | 本机状态目录（ID、密钥对、密码哈希、token） |
+| `--server` | `RUSTDESK_PF_SERVER` | **面板 → ID Server / hbbs**；`host[:port]` |
+| `--relay` | `RUSTDESK_PF_RELAY` | **面板 → Relay / hbbr**；默认常为 ID 端口 +1 |
+| `--key` | `RUSTDESK_PF_KEY` | **面板 → Key**，或自建数据目录 `id_ed25519.pub` |
+| `--password`（serve） | `RUSTDESK_PF_PASSWORD` | **你自己设**的本机设备密码（不是服务器 Key） |
+| `--password`（connect） | `RUSTDESK_PF_PEER_PASSWORD` | **对端设备密码**（官方客户端那份；连官方被控端时不要用错） |
+| `--api` | `RUSTDESK_PF_API` | **面板 → API**（仅服务商要求登录时） |
 | `--api-host` | `RUSTDESK_PF_API_HOST` | `--api` 用 IP 时的 Host 头 |
-| `--user` | `RUSTDESK_PF_ACCOUNT_USER` | API 账号 |
-| `--account-password` | `RUSTDESK_PF_ACCOUNT_PASSWORD` | API 密码 |
-| `--token` | `RUSTDESK_PF_TOKEN` | 已有的 access_token |
+| `--user` | `RUSTDESK_PF_ACCOUNT_USER` | **面板账户**用户名（若要求） |
+| `--account-password` | `RUSTDESK_PF_ACCOUNT_PASSWORD` | **面板账户**密码（若要求；≠ 设备密码） |
+| `--token` | `RUSTDESK_PF_TOKEN` | 已有的 access_token（可跳过再次 login） |
 
 日志输出到 stderr（默认 `RUST_LOG=info`，排查用 `debug`），systemd 下由 journald 收集。示例：`deploy/rustdesk-pf.env.example`。
 
